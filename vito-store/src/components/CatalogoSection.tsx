@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { IconBag, IconClose, IconPlus } from './icons';
 import { formatPrice } from '@/lib/site';
+import { tallesDe } from '@/lib/talles';
 
 const NUEVO_DIAS = 21;
 // los productos cargados por el bot/importador tienen como id la fecha de carga (ms)
@@ -44,7 +45,8 @@ export default function CatalogoSection({ products }: { products: Product[] }) {
     };
 
     const openOptionsModal = (product: Product) => {
-        const requiresSize = Boolean(product.size && product.size.trim() !== '');
+        const talles = tallesDe(product);
+        const requiresSize = Boolean(product.size && product.size.trim() !== '') || talles.length > 0;
         const parseVariants = (str?: string) => str ? str.split(/[,/|-]+/).map(s => s.trim()).filter(Boolean) : [];
         const isBombacha = product.name.toLowerCase().includes('bombi') || product.category.toLowerCase().includes('bombi');
         const sheetColors = parseVariants(product.color);
@@ -53,7 +55,8 @@ export default function CatalogoSection({ products }: { products: Product[] }) {
 
         if (requiresSize || hasColors) {
             setActiveProduct(product);
-            setSelectedSize('');
+            // Un solo talle (por ejemplo «Único»): queda elegido.
+            setSelectedSize(talles.length === 1 ? talles[0] : '');
             setSelectedColor(hasColors ? '' : 'Surtido');
         } else {
             handleAddToCart(product, product.size, 'Surtido');
@@ -190,7 +193,8 @@ export default function CatalogoSection({ products }: { products: Product[] }) {
                     </div>
 
                     {(() => {
-                        const requiresSize = Boolean(activeProduct.size && activeProduct.size.trim() !== '');
+                        const talles = tallesDe(activeProduct);
+                        const requiresSize = Boolean(activeProduct.size && activeProduct.size.trim() !== '') || talles.length > 0;
                         return (
                             <div className="p-5 md:p-6 flex flex-col gap-5 border-t border-line">
                                 {activeProduct.description && (
@@ -201,7 +205,32 @@ export default function CatalogoSection({ products }: { products: Product[] }) {
                                     <b className="font-semibold">Colores surtidos.</b> Cuando confirmes el pedido por WhatsApp nos decís qué color querés y te confirmamos si hay.
                                 </p>
 
-                                {requiresSize && (
+                                {talles.length > 0 && (
+                                    <fieldset className="flex flex-col">
+                                        <legend className="eyebrow text-[10.5px] text-ink mb-2.5">Elegí tu talle</legend>
+                                        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Talle">
+                                            {talles.map((t) => {
+                                                const elegido = selectedSize === t;
+                                                return (
+                                                    <button
+                                                        key={t}
+                                                        type="button"
+                                                        role="radio"
+                                                        aria-checked={elegido}
+                                                        onClick={() => setSelectedSize(t)}
+                                                        className={`min-h-[44px] min-w-[52px] px-3.5 border text-sm font-medium tabular-nums transition-colors ${
+                                                            elegido ? 'bg-primary text-white border-primary' : 'bg-white text-ink border-ink/25 hover:border-primary hover:text-primary'
+                                                        }`}
+                                                    >
+                                                        {t}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </fieldset>
+                                )}
+
+                                {requiresSize && talles.length === 0 && (
                                     <label className="flex flex-col gap-2">
                                         <span className="eyebrow text-[10.5px] text-ink">Tu talle <span className="normal-case tracking-normal text-muted">(disponibles: {activeProduct.size})</span></span>
                                         <input
@@ -220,7 +249,7 @@ export default function CatalogoSection({ products }: { products: Product[] }) {
                                     disabled={(requiresSize && !selectedSize.trim())}
                                     className="btn btn-primary w-full"
                                 >
-                                    Agregar al carrito
+                                    {requiresSize && !selectedSize.trim() ? 'Elegí un talle' : 'Agregar al carrito'}
                                 </button>
                             </div>
                         );
